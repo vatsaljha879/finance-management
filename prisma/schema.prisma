@@ -1,0 +1,143 @@
+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(uuid())
+  clerkUserId String @unique
+  email String @unique
+  name String?
+  imageUrl String?
+  transactions Transaction[]
+  accounts Account[]
+  budgets Budget[]
+  savingsGoals SavingsGoal[]
+  categoryBudgets CategoryBudget[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@map("users") // renaming the User table to users table so that we call this table with the name of users
+}
+
+model Account {
+  id String @id @default(uuid())
+  name String
+  type AccountType
+  balance Decimal @default(0)
+  isDefault Boolean @default(false)
+  userId String
+  user User @relation(fields: [userId],references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+enum AccountType {
+  CURRENT
+  SAVINGS
+}
+
+
+model Transaction {
+  id String @id @default(uuid())
+  type TransactionType
+  amount Decimal
+  description String?
+  date DateTime
+  category String
+  receiptUrl String?
+  isRecurring Boolean @default(false)
+  recurringInterval RecurringInterval?
+  nextRecurringDate DateTime?
+  lastProcessed DateTime?
+  status TransactionStatus @default(COMPLETED)
+  
+  // AI Intelligence Fields
+  expenseType String? // "Essential", "Optional", "Wasteful"
+  intelligenceNote String? // AI-generated insight
+  suggestedSaving Decimal @default(0) // Potential saving amount
+  alternativeSuggestion String? // Alternative suggestion
+  
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId String
+  account Account @relation(fields: [accountId],references: [id] , onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([accountId])
+  @@map("transactions")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum RecurringInterval {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Budget {
+  id String @id @default(uuid())
+  amount Decimal
+  lastAlertSent DateTime?
+  userId String @unique
+  user User @relation(fields: [userId],references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+  @@map("budgets")
+}
+
+model SavingsGoal {
+  id String @id @default(uuid())
+  name String
+  targetAmount Decimal
+  currentAmount Decimal @default(0)
+  targetDate DateTime?
+  color String?
+  icon String?
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("savings_goals")
+}
+
+model CategoryBudget {
+  id String @id @default(uuid())
+  category String
+  monthlyLimit Decimal
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@unique([userId, category])
+  @@map("category_budgets")
+}
+
+// for push the changes into our database of supabase which is mention in dotenv file run command "npx prisma migrate dev --name create-models"
